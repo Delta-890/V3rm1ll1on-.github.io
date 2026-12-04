@@ -1,0 +1,36 @@
+name: Vermillion checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python compile and Fusion self-test
+        run: |
+          python3 -m py_compile fusion/vermillion-desktop.py fusion/vermillion-companion.py
+          python3 fusion/vermillion-desktop.py --self-test
+      - name: JavaScript syntax
+        run: |
+          for file in assets/*.js sw.js; do node --check "$file" || exit 1; done
+      - name: Offline cache and inline scripts
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess
+          root = pathlib.Path(".")
+          text = (root / "sw.js").read_text()
+          paths = json.loads(re.search(r'paths=(\[[^\]]+\])', text).group(1))
+          for path in paths:
+              p = root / (path + "index.html" if not path or path.endswith("/") else path)
+              assert p.is_file(), f"Missing offline asset: {p}"
+          for p in root.rglob("*.html"):
+              for script in re.findall(r'<script\b[^>]*>([\s\S]*?)</script>', p.read_text(encoding="utf-8")):
+                  subprocess.run(["node", "--check"], input=script, text=True, check=True)
+          print("Offline paths and inline scripts passed")
+          PY
