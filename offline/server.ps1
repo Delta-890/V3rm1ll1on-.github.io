@@ -1,55 +1,75 @@
 $ErrorActionPreference = "Stop"
 $SiteRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "site")).Path
-$Listener = [System.Net.HttpListener]::new()
-$Listener.Prefixes.Add("http://127.0.0.1:8000/")
-$ContentTypes = @{
-    ".css" = "text/css; charset=utf-8"
-    ".html" = "text/html; charset=utf-8"
-    ".js" = "text/javascript; charset=utf-8"
-    ".json" = "application/json; charset=utf-8"
-    ".md" = "text/markdown; charset=utf-8"
-    ".svg" = "image/svg+xml"
-    ".txt" = "text/plain; charset=utf-8"
-    ".wasm" = "application/wasm"
-    ".webmanifest" = "application/manifest+json"
-    ".xml" = "application/xml; charset=utf-8"
+$RootPrefix = $SiteRoot + [IO.Path]::DirectorySeparatorChar
+$Listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 8000)
+$Types = @{
+    ".css"="text/css"; ".html"="text/html"; ".js"="text/javascript"; ".json"="application/json"
+    ".md"="text/plain"; ".png"="image/png"; ".svg"="image/svg+xml"; ".txt"="text/plain"
+    ".wasm"="application/wasm"; ".webmanifest"="application/manifest+json"; ".xml"="application/xml"
+}
+
+function Send-Headers($Stream, $Status, $Length, $Type, $Location = "") {
+    $Headers = "HTTP/1.1 $Status`r`nContent-Length: $Length`r`nContent-Type: $Type`r`nConnection: close`r`nCache-Control: no-cache`r`n"
+    if ($Location) { $Headers += "Location: $Location`r`n" }
+    $Bytes = [Text.Encoding]::ASCII.GetBytes($Headers + "`r`n")
+    $Stream.Write($Bytes, 0, $Bytes.Length)
+}
+
+function Serve-File($Stream) {
+    $Stream.ReadTimeout = 2000
+    $Stream.WriteTimeout = 10000
+    $Buffer = New-Object byte[] 16384
+    $Used = 0
+    while ($Used -lt $Buffer.Length) {
+        $Count = $Stream.Read($Buffer, $Used, $Buffer.Length - $Used)
+        if ($Count -eq 0) { return }
+        $Used += $Count
+        $Headers = [Text.Encoding]::ASCII.GetString($Buffer, 0, $Used)
+        if ($Headers.Contains("`r`n`r`n")) { break }
+    }
+    $First = $Headers.Split([char]13)[0]
+    if (!$Headers.Contains("`r`n`r`n") -or $First -notmatch '^(GET|HEAD) (/[^ ]*) HTTP/1\.[01]$') {
+        Send-Headers $Stream "400 Bad Request" 0 "text/plain"
+        return
+    }
+    $Method = $Matches[1]
+    $Uri = [Uri]("http://127.0.0.1" + $Matches[2])
+    $Rel = [Uri]::UnescapeDataString($Uri.AbsolutePath).TrimStart("/")
+    $File = [IO.Path]::GetFullPath([IO.Path]::Combine($SiteRoot, $Rel))
+    if ($File -ne $SiteRoot -and !$File.StartsWith($RootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        Send-Headers $Stream "404 Not Found" 0 "text/plain"
+        return
+    }
+    if ([IO.Directory]::Exists($File)) {
+        if (!$Uri.AbsolutePath.EndsWith("/")) {
+            Send-Headers $Stream "301 Moved Permanently" 0 "text/plain" ("/" + $Uri.AbsolutePath.TrimStart("/") + "/" + $Uri.Query)
+            return
+        }
+        $File = Join-Path $File "index.html"
+    }
+    if (![IO.File]::Exists($File)) {
+        Send-Headers $Stream "404 Not Found" 0 "text/plain"
+        return
+    }
+    $Body = [IO.File]::OpenRead($File)
+    try {
+        $Type = $Types[[IO.Path]::GetExtension($File)]
+        if (!$Type) { $Type = "application/octet-stream" }
+        if ($Type.StartsWith("text/")) { $Type += "; charset=utf-8" }
+        Send-Headers $Stream "200 OK" $Body.Length $Type
+        if ($Method -eq "GET") { $Body.CopyTo($Stream) }
+    } finally { $Body.Dispose() }
 }
 
 try {
     $Listener.Start()
     Write-Host "Vermillion is running at http://127.0.0.1:8000/"
     Write-Host "Keep this window open. Press Ctrl+C to stop."
-    while ($Listener.IsListening) {
-        $Context = $Listener.GetContext()
-        try {
-            $RelativePath = [Uri]::UnescapeDataString($Context.Request.Url.AbsolutePath).TrimStart("/")
-            $Candidate = Join-Path $SiteRoot $RelativePath
-            if (Test-Path -LiteralPath $Candidate -PathType Container) {
-                if (-not $Context.Request.Url.AbsolutePath.EndsWith("/")) {
-                    $Context.Response.StatusCode = 301
-                    $Context.Response.RedirectLocation = "/" + $Context.Request.Url.AbsolutePath.TrimStart("/") + "/" + $Context.Request.Url.Query
-                    continue
-                }
-                $Candidate = Join-Path $Candidate "index.html"
-            }
-            $Resolved = (Resolve-Path -LiteralPath $Candidate).Path
-            if (-not $Resolved.StartsWith(($SiteRoot + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
-                throw "Outside site root"
-            }
-            $Bytes = [IO.File]::ReadAllBytes($Resolved)
-            $Extension = [IO.Path]::GetExtension($Resolved).ToLowerInvariant()
-            $Context.Response.StatusCode = 200
-            $Context.Response.ContentType = if ($ContentTypes.ContainsKey($Extension)) { $ContentTypes[$Extension] } else { "application/octet-stream" }
-            $Context.Response.ContentLength64 = $Bytes.Length
-            $Context.Response.OutputStream.Write($Bytes, 0, $Bytes.Length)
-        } catch {
-            $Context.Response.StatusCode = 404
-        } finally {
-            $Context.Response.Close()
-        }
+    while ($true) {
+        $Client = $Listener.AcceptTcpClient()
+        try { Serve-File ($Client.GetStream()) }
+        catch { Write-Verbose "Request closed: $_" }
+        finally { $Client.Close() }
     }
-} finally {
-    $Listener.Stop()
-    $Listener.Close()
-}
+} finally { $Listener.Stop() }
 

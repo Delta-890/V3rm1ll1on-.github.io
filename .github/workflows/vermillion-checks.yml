@@ -7,6 +7,13 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-offline:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Launch the downloaded ZIP with Windows PowerShell
+        run: python tests/windows-offline.py
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 5
