@@ -1,0 +1,44 @@
+VERMILLION OFFLINE PACKAGE
+==========================
+
+This ZIP contains the complete static Vermillion site, both Atlas WebAssembly
+engines, the saved-world parser, WKD link, Free Will 0.5 unchanged, and all
+third-party notices. No internet connection is required for local tools after
+the ZIP has been downloaded.
+
+IMPORTANT
+---------
+Do not open site/index.html directly. Browsers block WebAssembly workers when
+a page is opened with a file:// address. Start the included local web server,
+then open http://127.0.0.1:8000/ in your browser.
+
+WINDOWS
+-------
+Double-click start-vermillion.cmd.
+
+The launcher tries Node.js, the Python launcher, Python, and finally the
+included PowerShell server. Keep the terminal window open while using
+Vermillion. Press Ctrl+C to stop it.
+
+MACOS / LINUX
+-------------
+Open a terminal in the extracted folder and run:
+
+  chmod +x start-vermillion.sh
+  ./start-vermillion.sh
+
+You can also run either of these commands manually:
+
+  node server.mjs
+  python3 -m http.server 8000 --directory site
+
+Then open http://127.0.0.1:8000/
+
+SCOPE
+-----
+Java seed maps use pinned Cubiomes. Bedrock seed maps use a separate pinned
+MIT-licensed community Bedrock engine and are labeled experimental. Atlas does
+not claim full 3D block generation, loot prediction, or exact parity with
+every Bedrock release. Saved Java ZIP and Bedrock .mcworld parsing remains
+available under Atlas.
+

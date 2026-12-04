@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Vermillion Atlas | Seed Explorer</title>
+  <meta name="description" content="Offline-capable Java and Bedrock Minecraft seed, biome and structure explorer powered by locally bundled WebAssembly.">
+  <link rel="stylesheet" href="../../assets/pixel-frame.css">
+  <link rel="stylesheet" href="atlas-seed.css">
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <meta name="theme-color" content="#10201f">
+</head>
+<body data-pixel-theme="atlas">
+  <div class="pixel-frame" aria-hidden="true"><span class="px-top"></span><span class="px-right"></span><span class="px-bottom"></span><span class="px-left"></span></div>
+  <header class="topbar">
+    <a href="../">← Atlas</a>
+    <div class="brand"><span class="eyebrow">VERMILLION / NATIVE SEED ENGINE</span><strong>Atlas Seed Explorer</strong></div>
+    <nav><a href="../">Saved worlds</a><a href="https://wkd.gg/minecraft/world-explorer/" target="_blank" rel="noopener noreferrer">WKD 3D</a><a href="../../downloads/vermillion-offline.zip" download>Offline package</a></nav>
+  </header>
+
+  <main class="workspace">
+    <aside class="controls" aria-label="Seed explorer controls">
+      <section class="panel intro">
+        <span class="eyebrow">ATLAS 2.0</span>
+        <h1>Find the world behind the seed.</h1>
+        <p>Biome generation and supported structure markers run locally in a browser worker. Java and Bedrock use separate engines.</p>
+      </section>
+
+      <section class="panel form-grid">
+        <label>Edition
+          <select id="edition"><option value="java">Java Edition</option><option value="bedrock">Bedrock Edition · experimental</option></select>
+        </label>
+        <label>Generation version<select id="version"></select></label>
+        <label>World seed<input id="seed" value="262" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
+        <label>Dimension
+          <select id="dimension"><option value="0">Overworld</option><option value="-1">Nether</option><option value="1">End</option></select>
+        </label>
+        <label>Biome sample Y<input id="height" type="number" min="-64" max="319" value="64"></label>
+        <button class="primary" id="generate">Generate map</button>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><h2>Coordinates</h2><button id="origin" class="quiet">Origin</button></div>
+        <div class="coordinate-row"><label>X<input id="coordX" type="number" value="0"></label><label>Z<input id="coordZ" type="number" value="0"></label></div>
+        <button id="go">Go to coordinates</button>
+        <div class="zoom-row"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLabel">16 blocks / cell</output><button id="zoomIn" aria-label="Zoom in">+</button></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><h2>Structure markers</h2><button id="clearStructures" class="quiet">Clear</button></div>
+        <div id="structures" class="checks"></div>
+        <small>Markers include Cubiomes viability checks where available. Unsupported markers are skipped.</small>
+      </section>
+
+      <section class="panel">
+        <h2>Map tools</h2>
+        <div class="button-grid"><button id="copyView">Copy view link</button><button id="savePng">Save PNG</button><button id="addWaypoint">Mark center</button><button id="clearWaypoints">Clear marks</button></div>
+        <div id="waypoints" class="waypoints"></div>
+      </section>
+
+      <details class="panel caveats">
+        <summary>Accuracy and scope</summary>
+        <p><strong>Java:</strong> Cubiomes revision <code>e61f905…</code>, mapped through Java 1.21.3. It predicts biomes and supported structure starts, not full blocks or loot.</p>
+        <p><strong>Bedrock:</strong> a separate MIT-licensed Bedrock Cubiomes fork at <code>b790b76…</code>. It is community reverse-engineered and should be treated as experimental; verify important locations in-game.</p>
+        <p>Surface-dependent structures can still produce false positives. Atlas does not claim full 3D block rendering or exact parity with every Bedrock update.</p>
+        <a href="THIRD-PARTY-NOTICES.txt">Third-party notices</a> · <a href="BUILDING.md">Rebuild instructions</a>
+      </details>
+    </aside>
+
+    <section class="map-panel" aria-label="Generated biome map">
+      <canvas id="map" tabindex="0" aria-label="Interactive seed biome map. Drag to pan and use the mouse wheel to zoom."></canvas>
+      <div class="map-status top-status"><span id="engineState">Loading local engine…</span><span id="editionBadge">Java</span></div>
+      <div class="map-status bottom-status"><span id="hover">Drag to pan · wheel to zoom</span><span id="centerLabel">X 0 · Z 0</span></div>
+      <div class="legend"><span><i class="marker sample"></i> Structure</span><span><i class="waypoint sample"></i> Waypoint</span><span>↑ North (−Z)</span></div>
+      <div id="busy" class="busy" hidden><span></span>Generating locally…</div>
+    </section>
+  </main>
+
+  <script src="atlas-seed.js"></script>
+  <script src="../../assets/pwa.js"></script>
+</body>
+</html>
+

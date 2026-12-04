@@ -1,0 +1,50 @@
+VERMILLION ATLAS — THIRD-PARTY NOTICES
+======================================
+
+Cubiomes (Java Edition generator)
+Source: https://github.com/Cubitect/cubiomes
+Pinned revision: e61f90580cbdd883214a8054670dacae655e59c0
+
+MIT License
+
+Copyright (c) 2020 Cubitect
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+
+Cubiomes Bedrock fork (Bedrock Edition generator)
+Source: https://github.com/FragrantResult186/cubiomes-bedrock
+Pinned revision: b790b76f54fdd3afd1cb99674eb3fea1923a1bd7
+
+This fork carries the same MIT license and copyright notice reproduced above.
+It is community reverse-engineered software and is not an official Mojang or
+Microsoft component.
+
+------------------------------------------------------------------------
+
+Emscripten
+Version used for the bundled runtime: 4.0.23
+Source: https://github.com/emscripten-core/emscripten
+License: MIT and other permissive licenses for bundled toolchain components.
+Emscripten is a build tool and is not included in the downloadable runtime.
+
+Minecraft is a trademark of Microsoft. Vermillion is not an official
+Minecraft product and is not approved by or associated with Mojang or
+Microsoft.
