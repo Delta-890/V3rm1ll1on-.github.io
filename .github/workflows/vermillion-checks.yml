@@ -18,6 +18,8 @@ jobs:
           python3 fusion/vermillion-desktop.py --self-test
       - name: Free Will mock regression tests
         run: node tests/free-will.cjs
+      - name: Platform regression tests
+        run: node tests/platform.cjs
       - name: JavaScript syntax
         run: |
           for file in assets/*.js sw.js; do node --check "$file" || exit 1; done
