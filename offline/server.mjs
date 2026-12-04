@@ -26,12 +26,20 @@ createServer((request, response) => {
     let requested = decodeURIComponent(url.pathname).replace(/^\/+/, "");
     let file = normalize(join(root, requested));
     if (relative(root, file).startsWith("..")) throw new Error("Outside site root");
-    if (statSync(file).isDirectory()) file = join(file, "index.html");
+    if (statSync(file).isDirectory()) {
+      if (!url.pathname.endsWith("/")) {
+        response.writeHead(301, {Location: "/" + url.pathname.replace(/^\/+/, "") + "/" + url.search});
+        response.end();
+        return;
+      }
+      file = join(file, "index.html");
+    }
+    if (!statSync(file).isFile()) throw new Error("File unavailable");
     response.writeHead(200, {
       "Content-Type": types[extname(file).toLowerCase()] || "application/octet-stream",
       "Cache-Control": "no-cache",
     });
-    createReadStream(file).pipe(response);
+    createReadStream(file).on("error", () => response.destroy()).pipe(response);
   } catch {
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Not found");

@@ -1,0 +1,6 @@
+atlas/seed/runtime/*.js text eol=lf
+atlas/seed/runtime/*.txt text eol=lf
+atlas/seed/runtime/*.wasm binary
+offline/*.sh text eol=lf
+downloads/*.zip binary
+downloads/*.sha256 text eol=lf

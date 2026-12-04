@@ -6,14 +6,14 @@ if %errorlevel%==0 (
   node server.mjs
   goto :eof
 )
-where py >nul 2>nul
+py -3 -c "import http.server" >nul 2>nul
 if %errorlevel%==0 (
-  py -3 -m http.server 8000 --directory site
+  py -3 -m http.server 8000 --bind 127.0.0.1 --directory site
   goto :eof
 )
-where python >nul 2>nul
+python -c "import http.server" >nul 2>nul
 if %errorlevel%==0 (
-  python -m http.server 8000 --directory site
+  python -m http.server 8000 --bind 127.0.0.1 --directory site
   goto :eof
 )
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0server.ps1"

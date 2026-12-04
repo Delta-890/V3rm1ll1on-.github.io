@@ -45,7 +45,7 @@ def obj_to_ply(source, target):
     if source.stat().st_size > 25_000_000:
         raise ValueError("OBJ exceeds 25 MB")
     vertices, faces = [], []
-    for line in source.read_text(encoding="utf-8", errors="strict").splitlines():
+    for line in source.read_text(encoding="utf-8-sig", errors="strict").splitlines():
         p = line.split("#", 1)[0].split()
         if not p:
             continue

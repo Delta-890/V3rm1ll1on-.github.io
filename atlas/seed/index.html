@@ -21,7 +21,7 @@
   <main class="workspace">
     <aside class="controls" aria-label="Seed explorer controls">
       <section class="panel intro">
-        <span class="eyebrow">ATLAS 2.0</span>
+        <span class="eyebrow">ATLAS 2.1</span>
         <h1>Find the world behind the seed.</h1>
         <p>Biome generation and supported structure markers run locally in a browser worker. Java and Bedrock use separate engines.</p>
       </section>
@@ -31,6 +31,7 @@
           <select id="edition"><option value="java">Java Edition</option><option value="bedrock">Bedrock Edition · experimental</option></select>
         </label>
         <label>Generation version<select id="version"></select></label>
+        <small id="savedVersionHint" hidden>Choose the version that first generated this area of your save.</small>
         <label>World seed<input id="seed" value="262" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
         <label>Dimension
           <select id="dimension"><option value="0">Overworld</option><option value="-1">Nether</option><option value="1">End</option></select>
@@ -68,7 +69,7 @@
     </aside>
 
     <section class="map-panel" aria-label="Generated biome map">
-      <canvas id="map" tabindex="0" aria-label="Interactive seed biome map. Drag to pan and use the mouse wheel to zoom."></canvas>
+      <canvas id="map" tabindex="0" aria-label="Seed biome map. Drag or use arrow keys to pan. Use the wheel or plus and minus keys to zoom."></canvas>
       <div class="map-status top-status"><span id="engineState">Loading local engine…</span><span id="editionBadge">Java</span></div>
       <div class="map-status bottom-status"><span id="hover">Drag to pan · wheel to zoom</span><span id="centerLabel">X 0 · Z 0</span></div>
       <div class="legend"><span><i class="marker sample"></i> Structure</span><span><i class="waypoint sample"></i> Waypoint</span><span>↑ North (−Z)</span></div>

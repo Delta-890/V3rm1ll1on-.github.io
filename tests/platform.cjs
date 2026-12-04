@@ -7,7 +7,27 @@ let record=nexus.save("forge","Sample",{kind:"item"});nexus.organize(record.id,"
 nexus.save("forge","Renamed",{kind:"block"},record.id);
 assert.equal(nexus.get(record.id).folder,"Examples");
 let backup=nexus.backup();nexus.clear();nexus.merge(backup);assert.equal(nexus.get(record.id).folder,"Examples");
+let single=nexus.get(record.id);nexus.clear();nexus.merge(single);assert.equal(nexus.get(single.id).folder,"Examples");
+assert.throws(()=>nexus.save("world","Invalid folder",{seed:"262"},undefined,"a".repeat(61)));
+assert.equal(nexus.list().length,1);
+const {seedView}=moduleFile("assets/atlas-link.js",{URL}).VAtlasLink;
+const base="http://localhost/project/atlas/seed/";
+const link=seedView(base,{edition:"Bedrock",dimension:"Nether",seed:"9223372036854775807",center:{x:-9,z:20}});
+assert.equal(link.pathname,"/project/atlas/seed/");
+assert.equal(link.searchParams.get("seed"),"9223372036854775807");
+assert.equal(link.searchParams.get("dim"),"-1");
+assert.equal(seedView(base,{edition:"Demo",seed:"1"}),null);
+assert.equal(seedView(base,{edition:"Java",dimension:"custom:moon",seed:"1"}),null);
 let model=moduleFile("assets/model-studio.js",{document:{getElementById:()=>null}}).VModel;
+// Mount the actual Forge editor too. The geometry-only test skips its startup.
+const controls = new Map();
+const editor = {document:{getElementById(id) {
+  if (!controls.has(id)) controls.set(id,{value:"",getContext(){return {};},replaceChildren(){}});
+  return controls.get(id);
+}},Option:class {},ResizeObserver:class {observe(){}}};
+require("node:vm").runInNewContext(fs.readFileSync("assets/model-studio.js","utf8"),editor);
+assert.equal(editor.VModel.snapshot().cubes.length,1);
+assert.equal(typeof editor.VModel.restore,"function");
 let point=model.transform([1,0,0],"child",[{name:"body",pivot:[0,0,0]},{name:"child",parent:"body",pivot:[0,0,0]}],{child:[0,0,90],body:[0,0,90]});assert.ok(Math.abs(point[0]+1)<1e-6&&Math.abs(point[1])<1e-6);
 let snap=moduleFile("assets/atlas-snapshots.js").VAtlasSnapshots;
 let html=fs.readFileSync("atlas/index.html","utf8"),source=html.split("\n").find(l=>l.startsWith("function section("));

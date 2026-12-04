@@ -25,10 +25,15 @@ try {
             $RelativePath = [Uri]::UnescapeDataString($Context.Request.Url.AbsolutePath).TrimStart("/")
             $Candidate = Join-Path $SiteRoot $RelativePath
             if (Test-Path -LiteralPath $Candidate -PathType Container) {
+                if (-not $Context.Request.Url.AbsolutePath.EndsWith("/")) {
+                    $Context.Response.StatusCode = 301
+                    $Context.Response.RedirectLocation = "/" + $Context.Request.Url.AbsolutePath.TrimStart("/") + "/" + $Context.Request.Url.Query
+                    continue
+                }
                 $Candidate = Join-Path $Candidate "index.html"
             }
             $Resolved = (Resolve-Path -LiteralPath $Candidate).Path
-            if (-not $Resolved.StartsWith($SiteRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            if (-not $Resolved.StartsWith(($SiteRoot + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
                 throw "Outside site root"
             }
             $Bytes = [IO.File]::ReadAllBytes($Resolved)

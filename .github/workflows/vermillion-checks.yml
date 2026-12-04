@@ -20,8 +20,12 @@ jobs:
         run: node tests/free-will.cjs
       - name: Platform regression tests
         run: node tests/platform.cjs
+      - name: Java and Bedrock save import fixtures
+        run: node tests/saved-worlds.cjs
       - name: Atlas Java and Bedrock WebAssembly tests
         run: node tests/atlas-wasm.cjs
+      - name: Downloadable site and offline links
+        run: python3 tests/site-package.py
       - name: JavaScript syntax
         run: |
           for file in assets/*.js atlas/seed/*.js sw.js; do node --check "$file" || exit 1; done

@@ -1,51 +1,62 @@
-param(
-    [string]$Destination
-)
+param([string]$Destination)
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-if (-not $Destination) {
-    $Destination = Join-Path $RepoRoot "downloads/vermillion-offline.zip"
-}
+if (-not $Destination) { $Destination = Join-Path $RepoRoot "downloads/vermillion-offline.zip" }
 $Destination = [IO.Path]::GetFullPath($Destination)
-$Stage = [IO.Path]::GetFullPath((Join-Path $RepoRoot ".offline-stage"))
-$RepoFull = [IO.Path]::GetFullPath($RepoRoot)
-if (-not $Stage.StartsWith($RepoFull, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "Offline stage must remain inside the repository"
-}
-if (Test-Path -LiteralPath $Stage) {
-    $ResolvedStage = (Resolve-Path -LiteralPath $Stage).Path
-    if (-not $ResolvedStage.StartsWith($RepoFull, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "Refusing to remove an unexpected stage path"
+$Directory = [IO.Path]::GetDirectoryName($Destination)
+[IO.Directory]::CreateDirectory($Directory) | Out-Null
+Add-Type -AssemblyName System.IO.Compression
+$Entries = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
+
+foreach ($Name in @("assets","atlas","changelog","community","forge","free-will","fusion","mods","nexus")) {
+    foreach ($File in Get-ChildItem -LiteralPath (Join-Path $RepoRoot $Name) -Recurse -File) {
+        $Relative = $File.FullName.Substring($RepoRoot.Length+1).Replace('\','/')
+        if ($Relative -match '(^|/)__pycache__/|\.py[co]$') { continue }
+        $Entries.Add("site/$Relative", $File.FullName)
     }
-    Remove-Item -LiteralPath $ResolvedStage -Recurse -Force
 }
+foreach ($Name in @(".nojekyll","index.html","manifest.webmanifest","sitemap.xml","sw.js")) {
+    $Entries.Add("site/$Name", (Join-Path $RepoRoot $Name))
+}
+foreach ($File in Get-ChildItem -LiteralPath (Join-Path $RepoRoot "offline") -File) {
+    $Entries.Add($File.Name, $File.FullName)
+}
+$Entries.Add("site/START-HERE.txt", $Entries["START-HERE.txt"])
 
-$Site = Join-Path $Stage "site"
-New-Item -ItemType Directory -Force -Path $Site | Out-Null
-foreach ($Directory in @("assets", "atlas", "changelog", "community", "forge", "free-will", "fusion", "mods", "nexus")) {
-    Copy-Item -LiteralPath (Join-Path $RepoRoot $Directory) -Destination $Site -Recurse
+$Utf8 = [Text.UTF8Encoding]::new($false)
+$Temporary = Join-Path $Directory ([Guid]::NewGuid().ToString() + ".tmp")
+try {
+    $Stream = [IO.File]::Open($Temporary, [IO.FileMode]::CreateNew)
+    try {
+        $Zip = [IO.Compression.ZipArchive]::new($Stream, [IO.Compression.ZipArchiveMode]::Create, $true)
+        try {
+            foreach ($Pair in $Entries.GetEnumerator()) {
+                $Entry = $Zip.CreateEntry($Pair.Key, [IO.Compression.CompressionLevel]::Optimal)
+                $Entry.LastWriteTime = [DateTimeOffset]::new(2000,1,1,0,0,0,[TimeSpan]::Zero)
+                $Output = $Entry.Open()
+                try {
+                    if ($Pair.Key -match '\.(html|css|js|mjs|json|webmanifest|py|md|txt|xml|svg|c|ps1|cmd|sh)$') {
+                        $Text = [IO.File]::ReadAllText($Pair.Value).Replace("`r`n","`n")
+                        if ($Pair.Key -in @("site/index.html","site/atlas/index.html","site/atlas/seed/index.html")) {
+                            $Text = $Text -replace 'href="([^"]*)downloads/vermillion-offline\.zip" download>[^<]+</a>', 'href="$1START-HERE.txt">Offline launch instructions</a>'
+                        }
+                        $Bytes = $Utf8.GetBytes($Text)
+                    } else {
+                        $Bytes = [IO.File]::ReadAllBytes($Pair.Value)
+                    }
+                    $Output.Write($Bytes, 0, $Bytes.Length)
+                } finally { $Output.Dispose() }
+            }
+        } finally { $Zip.Dispose() }
+    } finally { $Stream.Dispose() }
+    # Keep the previous ZIP usable if the build fails.
+    Move-Item -LiteralPath $Temporary -Destination $Destination -Force
+} finally {
+    if (Test-Path -LiteralPath $Temporary) { Remove-Item -LiteralPath $Temporary }
 }
-foreach ($File in @(".nojekyll", "index.html", "manifest.webmanifest", "sitemap.xml", "sw.js")) {
-    Copy-Item -LiteralPath (Join-Path $RepoRoot $File) -Destination $Site
-}
-Copy-Item -Path (Join-Path $RepoRoot "offline/*") -Destination $Stage
-
-$DestinationDirectory = Split-Path -Parent $Destination
-New-Item -ItemType Directory -Force -Path $DestinationDirectory | Out-Null
-if (Test-Path -LiteralPath $Destination) {
-    Remove-Item -LiteralPath $Destination -Force
-}
-Compress-Archive -Path (Join-Path $Stage "*") -DestinationPath $Destination -CompressionLevel Optimal
 $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Destination).Hash.ToLowerInvariant()
-Set-Content -LiteralPath ([IO.Path]::ChangeExtension($Destination, ".sha256")) -Value "$Hash  $([IO.Path]::GetFileName($Destination))" -Encoding ascii
-if (Test-Path -LiteralPath $Stage) {
-    $ResolvedStage = (Resolve-Path -LiteralPath $Stage).Path
-    if (-not $ResolvedStage.StartsWith($RepoFull, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "Refusing to remove an unexpected stage path"
-    }
-    Remove-Item -LiteralPath $ResolvedStage -Recurse -Force
-}
-Write-Output "Created $Destination"
-Write-Output "SHA-256 $Hash"
+$Manifest = [IO.Path]::ChangeExtension($Destination, ".sha256")
+[IO.File]::WriteAllText($Manifest, "$Hash  $([IO.Path]::GetFileName($Destination))`n", $Utf8)
+Write-Output "Created $Destination ($Hash)"
 

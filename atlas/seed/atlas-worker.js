@@ -28,28 +28,29 @@ async function loadEngine(edition) {
   return engine;
 }
 
-function splitSeed(seedText, edition) {
+function splitSeed(seedText, edition, version) {
   let seed;
   try {
+    if (!/^[+-]?\d+$/.test(seedText)) throw new Error();
     seed = BigInt(seedText);
   } catch {
     throw new Error("Seed must be a whole number");
   }
-  if (edition === "bedrock") {
+  if (edition === "bedrock" && version === 1180) {
     if (seed < -2147483648n || seed > 2147483647n) {
-      throw new Error("Bedrock seed must be between −2,147,483,648 and 2,147,483,647");
+      throw new Error("Bedrock 1.18.0 requires a seed between −2,147,483,648 and 2,147,483,647");
     }
     return [Number(BigInt.asUintN(32, seed)), seed < 0n ? -1 : 0];
   }
   if (seed < -9223372036854775808n || seed > 9223372036854775807n) {
-    throw new Error("Java seed must fit a signed 64-bit number");
+    throw new Error("Seed must fit a signed 64-bit number");
   }
   const unsigned = BigInt.asUintN(64, seed);
   return [Number(unsigned & 0xffffffffn), Number(BigInt.asIntN(32, unsigned >> 32n))];
 }
 
 function generate(engine, config) {
-  const [seedLow, seedHigh] = splitSeed(config.seed, config.edition);
+  const [seedLow, seedHigh] = splitSeed(config.seed, config.edition, config.version);
   const width = Math.max(96, Math.min(512, Math.trunc(config.width)));
   const height = Math.max(96, Math.min(512, Math.trunc(config.height)));
   const scale = [1, 4, 16, 64].includes(config.scale) ? config.scale : 16;
@@ -86,6 +87,7 @@ function generate(engine, config) {
   const maxX = (cellX + width) * scale - 1;
   const maxZ = (cellZ + height) * scale - 1;
   const markers = [];
+  let markersLimited = false;
   const markerPointer = engine._atlas_alloc(256 * 2 * 4);
   if (!markerPointer) throw new Error("Could not allocate structure marker memory");
   try {
@@ -104,6 +106,7 @@ function generate(engine, config) {
         markerPointer,
       );
       if (count < 0) continue;
+      if (count === 256) markersLimited = true;
       const positions = new Int32Array(engine.HEAP32.buffer, markerPointer, count * 2);
       for (let index = 0; index < count; index += 1) {
         markers.push({ type: structureId, x: positions[index * 2], z: positions[index * 2 + 1] });
@@ -121,6 +124,7 @@ function generate(engine, config) {
     z: minZ,
     biomeIds,
     markers,
+    markersLimited,
   };
 }
 

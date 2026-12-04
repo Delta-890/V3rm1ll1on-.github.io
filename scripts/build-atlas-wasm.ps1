@@ -46,6 +46,10 @@ if ($IsWindowsHost) {
     $Emcc = Join-Path $EmsdkPath "upstream/emscripten/emcc"
 }
 $env:EM_CONFIG = Join-Path $EmsdkPath ".emscripten"
+$VersionFile = Join-Path $EmsdkPath "upstream/emscripten/emscripten-version.txt"
+if ((Get-Content -LiteralPath $VersionFile -Raw).Trim().Trim('"') -ne $EmscriptenVersion) {
+    throw "The Atlas build requires Emscripten $EmscriptenVersion."
+}
 if (-not (Test-Path -LiteralPath $Emcc)) {
     throw "Emscripten $EmscriptenVersion is not installed at $EmsdkPath"
 }
@@ -99,6 +103,9 @@ function Build-Engine {
     if ($LASTEXITCODE -ne 0) {
         throw "Emscripten failed while building $OutputName"
     }
+    # Hash the exact same loader bytes that Git and the offline archive serve.
+    $Loader = [IO.File]::ReadAllText($Output).Replace("`r`n", "`n")
+    [IO.File]::WriteAllText($Output, $Loader, [Text.UTF8Encoding]::new($false))
 }
 
 Build-Engine $JavaSource "cubiomes-java" "createCubiomesJava"
@@ -113,6 +120,6 @@ foreach ($File in Get-ChildItem -LiteralPath $OutputRoot -File | Where-Object { 
     $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $File.FullName).Hash.ToLowerInvariant()
     $Hashes += "$Hash  $($File.Name)"
 }
-Set-Content -LiteralPath (Join-Path $OutputRoot "SHA256SUMS.txt") -Value $Hashes -Encoding utf8NoBOM
+[IO.File]::WriteAllText((Join-Path $OutputRoot "SHA256SUMS.txt"), (($Hashes -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
 Write-Output "Built Atlas WebAssembly runtimes with pinned sources and Emscripten $EmscriptenVersion."
 

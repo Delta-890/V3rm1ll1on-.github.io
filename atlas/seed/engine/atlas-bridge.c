@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "generator.h"
 #include "finders.h"
@@ -61,12 +62,7 @@ static int resolve_version(int key)
 
 static uint64_t resolve_seed(uint32_t low, int32_t high)
 {
-#ifdef ATLAS_BEDROCK
-    (void)high;
-    return (uint64_t)(int64_t)(int32_t)low;
-#else
     return ((uint64_t)(uint32_t)high << 32) | low;
-#endif
 }
 
 static int resolve_structure(int public_id, int dim)
@@ -147,7 +143,15 @@ int atlas_generate_biomes(int version_key, int dim, uint32_t seed_low,
     r.sz = height;
     r.y = scale == 1 ? y : (int)floor(y / 4.0);
     r.sy = 1;
-    return genBiomes(&g, output, r);
+    // Cubiomes also uses its cache for intermediate samples at block zoom.
+    int *cache = allocCache(&g, r);
+    if (!cache)
+        return -1;
+    int err = genBiomes(&g, cache, r);
+    if (!err)
+        memcpy(output, cache, (size_t)width * height * sizeof(*output));
+    free(cache);
+    return err;
 }
 
 EMSCRIPTEN_KEEPALIVE
