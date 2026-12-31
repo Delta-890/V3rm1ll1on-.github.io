@@ -24,6 +24,8 @@ button:disabled{background:#343c47;cursor:wait}button:enabled:hover,a:hover{back
 <small>PRIVATE TRANSFER &nbsp;/&nbsp; 01 FILE</small>
 <h1 id="name">Encrypted file</h1>
 <p id="info">78.3 MB · Temporary download</p>
+<p hidden id="byline" style="margin-top:1.25rem;color:#edf1f7"></p>
+<p hidden id="credits" style="font-size:.87rem"></p>
 <label id="field">Access code<input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste the code after #"></label>
 <p id="status" role="status">Open the full link from your friend or paste the code above.</p>
 <progress hidden max="27" value="0"></progress>
@@ -37,7 +39,21 @@ button:disabled{background:#343c47;cursor:wait}button:enabled:hover,a:hover{back
 const $=id=>document.getElementById(id), field=$('field'), input=$('key'), note=$('status'), button=$('unlock'), save=$('save'), progress=document.querySelector('progress')
 const code=location.hash.slice(1)
 const valid=s=>/^[A-Za-z0-9_-]{43}$/.test(s)
+const details = Uint8Array.from(atob('8+PcWdogXZqjybrNjcz3F6l1ByHTzzYYKua9rVS5xUl/qryLQaUpxMT6+eA7ZvrSK09UNM0jM8XMT5UouWc8qBG4wJvGW3jm3kZQSpUrke/IVwx1AQZ0akPu5mqkuRPeQP2YnpRyX/Zrfm/8lsmp2BvOwxuNEWYjAw/fTZQb/vkVCR0ALBh9kO9GGcSBzQ3MkochoJ7jVRZAt9ccCgako0JCDL5NW3D1jSxm+CDuGosupeTfa7aDX3xbSBca5DcN9765tNE1/kqYfMr3QksRBqf24kwa6uV70UOGLKT/BcK/0l5IbJZe9GezTPIVd0QeLgeGgLnM1AAVjlsBwlKtQ4G0jap53yIT0COxh0xzEy3f9PG52QNXd9zbl0Tsg6QTmA232+KInerNPtr5LpIsROf02sP/PCTfnqPRqn9iS1/mqFnoLl0873txdK2xVPvWl6PdFthMGjgVeWhcqNCMN2JecGcBlgbl'),c=>c.charCodeAt(0))
+async function describe(value){
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:details.subarray(0,12)},key,details.subarray(12))
+  const [title,about,credit,filename]=JSON.parse(new TextDecoder().decode(decoded))
+  document.title=title+' | V3RM1LL1ON'
+  $('name').textContent=title
+  $('info').textContent='Minecraft Bedrock · v0.17.1 · 78.3 MB'
+  $('byline').textContent=about
+  $('credits').textContent=credit
+  $('byline').hidden=$('credits').hidden=false
+  return {key,filename}
+}
 if(valid(code)){
+  describe(code).catch(()=>{field.hidden=false;note.textContent='Check the code in your link.'})
   input.value=code
   field.hidden=true
   note.textContent='Ready to decrypt on this device.'
@@ -57,8 +73,10 @@ button.onclick=async()=>{
   let timer=setTimeout(()=>controller.abort(),180000)
   let stage='fetch'
   try {
-    const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
-    const bytes=new Uint8Array(78300381)
+    stage='decrypt'
+    const {key,filename}=await describe(value)
+    stage='fetch'
+    const bytes=new Uint8Array(78302116)
     let next=0
     note.textContent='Retrieving encrypted file…'
     async function read(){
@@ -79,9 +97,7 @@ button.onclick=async()=>{
     const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12))
     stage='save'
     save.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
-    save.download='Dagoth_Ur_All_In_One_v0_17.mcaddon'
-    $('name').textContent='Dagoth Ur'
-    $('info').textContent='Minecraft Bedrock · v0.17 · 78.3 MB'
+    save.download=filename
     note.textContent='File verified. Save it, then open the .mcaddon with Minecraft.'
     button.hidden=true
     save.hidden=false
