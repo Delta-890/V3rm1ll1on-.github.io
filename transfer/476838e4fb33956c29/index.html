@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Private transfer | V3RM1LL1ON</title>
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;margin:0;background:radial-gradient(ellipse at 50% 0,#371c27,transparent 60%),#0a0d12;color:#eef1f5;font:16px/1.55 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:1rem}
+main{width:min(100%,29rem);min-width:0}header{display:flex;align-items:center;gap:.7rem;font-weight:900;letter-spacing:.13em;margin:0 0 1.4rem}svg{width:2.15rem}section{border:1px solid #393941;border-radius:1rem;background:#121820;box-shadow:0 24px 80px #0004;padding:clamp(1.15rem,5vw,2rem)}
+h1{font-size:clamp(2rem,7vw,2.75rem);margin:1rem 0 .1rem;letter-spacing:-.045em;line-height:1.1}p{margin:.45rem 0;color:#b8c0cd}small{color:#ff9fa9;font:700 .74rem/1.5 monospace;letter-spacing:.11em}label{display:block;margin-top:1.25rem;font-size:.9rem}
+input,button,a{width:100%;border:1px solid #505969;padding:.85rem;border-radius:.5rem;display:block;min-width:0;font:inherit;margin-top:.6rem}
+button,a{background:#be2c42;color:white;border-color:transparent;font-weight:bold;text-decoration:none;text-align:center;cursor:pointer}
+button:disabled{background:#343c47;cursor:wait}button:enabled:hover,a:hover{background:#d43047}progress{accent-color:#fa5666;width:100%;margin-top:1rem;height:.52rem}
+#status{font-size:.91rem;margin:1.45rem 0 .4rem}footer{margin:1rem .35rem;color:#a8b2c1;font-size:.85rem}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 37 12 37 28 20 38 3 28 3 12Z" fill="none" stroke="#fa5666" stroke-width="2"/><path d="m8 11 12 19 12-19-7 5-5 9-5-9Z" fill="#fa5666"/><path d="m20 4 4 7-4 4-4-4Z" fill="#ffadb4"/></svg>V3RM1LL1ON</header>
+<section>
+<small>PRIVATE TRANSFER &nbsp;/&nbsp; 01 FILE</small>
+<h1 id="name">Encrypted file</h1>
+<p id="info">78.3 MB · Temporary download</p>
+<label id="field">Access code<input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste the code after #"></label>
+<p id="status" role="status">Open the full link from your friend or paste the code above.</p>
+<progress hidden max="27" value="0"></progress>
+<button type="button" id="unlock">Prepare download</button>
+<a hidden id="save">Save .mcaddon</a>
+<noscript>Enable JavaScript to unlock this file.</noscript>
+</section>
+<footer>Keep the full link private. If Instagram blocks downloads, copy the original link into Chrome or Safari.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), field=$('field'), input=$('key'), note=$('status'), button=$('unlock'), save=$('save'), progress=document.querySelector('progress')
+const code=location.hash.slice(1)
+const valid=s=>/^[A-Za-z0-9_-]{43}$/.test(s)
+if(valid(code)){
+  input.value=code
+  field.hidden=true
+  note.textContent='Ready to decrypt on this device.'
+}
+if(!window.crypto?.subtle){
+  button.disabled=true
+  note.textContent='Open the original link in an up-to-date browser over HTTPS.'
+}
+button.onclick=async()=>{
+  const value=input.value.trim().split('#').pop()
+  if(!valid(value)){field.hidden=false;note.textContent='Paste the full link or its 43-character code.';return}
+  button.disabled=true
+  progress.value=0
+  progress.hidden=false
+  field.hidden=true
+  const controller=new AbortController()
+  let timer=setTimeout(()=>controller.abort(),180000)
+  let stage='fetch'
+  try {
+    const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+    const bytes=new Uint8Array(78300381)
+    let next=0
+    note.textContent='Retrieving encrypted file…'
+    async function read(){
+      while(next<27){
+        const i=next++, pos=i*3000000
+        const r=await fetch('./p'+String(i).padStart(2,'0')+'.bin',{cache:'no-store',signal:controller.signal})
+        if(!r.ok)throw Error('unavailable')
+        const part=new Uint8Array(await r.arrayBuffer())
+        if(part.length!==Math.min(3000000,bytes.length-pos))throw Error('incomplete')
+        bytes.set(part,pos)
+        progress.value++
+        note.textContent='Retrieving file · '+Math.floor(progress.value/27*100)+'%'
+      }
+    }
+    await Promise.all([read(),read(),read()])
+    stage='decrypt'
+    note.textContent='Verifying and decrypting…'
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12))
+    stage='save'
+    save.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
+    save.download='Dagoth_Ur_All_In_One_v0_17.mcaddon'
+    $('name').textContent='Dagoth Ur'
+    $('info').textContent='Minecraft Bedrock · v0.17 · 78.3 MB'
+    note.textContent='File verified. Save it, then open the .mcaddon with Minecraft.'
+    button.hidden=true
+    save.hidden=false
+    save.focus()
+  } catch {
+    controller.abort()
+    field.hidden=false
+    button.disabled=false
+    note.textContent=stage==='decrypt'?'Could not unlock. Check the code and try again.':stage==='save'?'Open the original link in Chrome or Safari and retry.':'Transfer unavailable. Check your connection or ask if the link has expired.'
+  } finally {
+    clearTimeout(timer)
+    progress.hidden=true
+  }
+}
+</script>
+</body>
+</html>
